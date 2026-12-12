@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tax residency day tracker</title>
+<meta name="claude:search" content="A personal travel log that counts the days you spend in each country and checks them against tax-residency day limits such as the 183-day rule, the UK Statutory Residence Test, the US Substantial Presence Test and the Schengen 90/180 rule. You check in where you are each day or log trips, and the page shows a metro-line timeline of your year, per-country day counts and alerts before you cross a threshold. Also known as a day counter, residency tracker or digital nomad tax calendar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef0f4);--mute:light-dark(#5a5f6a,#9aa2b1);--line:light-dark(#e4e6eb,#252a33);--card:light-dark(#f5f6f8,#161a22);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+main{max-width:1240px;margin:0 auto;padding:0 20px 60px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:800;margin:28px 0 6px}
+h2{font-size:24px;line-height:1.15;font-weight:800;margin:44px 0 14px}
+p{margin:0 0 10px}.mute{color:var(--mute)}.small{font-size:13px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.del{border-color:transparent;color:var(--red);padding:0 10px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+select,input,textarea{min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.today{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;margin-top:18px}
+@media(max-width:760px){.today{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(40px,8vw,72px);font-weight:800;line-height:1}
+.checkin{background:var(--card);border-radius:18px;padding:20px}
+#metro{position:relative;margin:30px 0 8px;padding:54px 0 10px}
+.track{position:relative;height:16px;border-radius:8px;background:var(--line)}
+.seg{position:absolute;top:0;height:16px}
+.seg.plan{opacity:.45;background-image:repeating-linear-gradient(90deg,transparent 0 6px,var(--bg) 6px 9px)}
+.stn{position:absolute;top:-8px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--bg);border:5px solid var(--ink)}
+.stn b{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);font-size:14px;white-space:nowrap}
+.stn.low b{bottom:auto;top:38px}
+.now{position:absolute;top:-22px;bottom:-22px;width:3px;background:var(--red)}
+.now span{position:absolute;bottom:-24px;left:-20px;font-size:13px;font-weight:800;color:var(--red)}
+.months{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:44px}
+.alerts{display:grid;gap:10px}
+.al{display:grid;grid-template-columns:12px minmax(0,1fr);gap:14px;padding:14px 16px;border-radius:14px;background:var(--card)}
+.al i{border-radius:6px}.al.over i{background:var(--red)}.al.warn i{background:var(--amber)}.al.info i{background:var(--blue)}.al.ok i{background:var(--green)}
+.al strong{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.cty{border:2px solid var(--line);border-radius:16px;padding:16px}
+.cty h3{margin:0;font-size:20px;display:flex;gap:8px;align-items:center}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.num{font-size:40px;font-weight:800;line-height:1.1}
+.bar{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden;margin:8px 0}
+.bar div{position:absolute;inset:0 auto 0 0}
+.bar .p{opacity:.4}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+dialog{border:0;border-radius:18px;padding:22px;max-width:min(520px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+textarea{width:100%;min-height:140px;font-size:14px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--card)}
+.note{border-left:4px solid var(--amber);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<main>
+<h1 id="head">Where you've been this year</h1>
+<p class="mute" id="sub">Log where you are each day and see how close you are to becoming tax resident anywhere.</p>
+
+<section class="today">
+  <div>
+    <div class="mute">Today, <span id="todayLbl"></span></div>
+    <div class="big" id="whereNow">Not checked in</div>
+    <p id="whereSub" class="mute"></p>
+  </div>
+  <div class="checkin">
+    <form id="ciForm" class="row">
+      <label style="flex:1 1 200px">I'm in
+        <select id="ciCountry"></select>
+      </label>
+      <button class="pri" type="submit">Check in today</button>
+    </form>
+    <p class="small mute" style="margin:10px 0 0">Checking in continues your current stay, or ends it and starts a new one if you've moved.</p>
+  </div>
+</section>
+
+<div id="metro"></div>
+<div class="row" style="justify-content:space-between;align-items:center">
+  <p id="demo" class="small mute" style="margin:0"></p>
+  <label style="flex-direction:row">Year <select id="year"></select></label>
+</div>
+
+<h2>What you need to know</h2>
+<div class="alerts" id="alerts"></div>
+
+<h2>Days by country</h2>
+<p class="mute small">Counted in each country's own tax year. Lighter bar = days from trips you've already planned.</p>
+<div class="grid" id="countries"></div>
+
+<h2>Trips</h2>
+<div class="row" style="margin-bottom:12px">
+  <button class="pri" id="addTrip">Add a trip</button>
+  <button id="openSettings">Settings</button>
+  <button id="openExport">Export / import</button>
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Country</th><th>Arrived</th><th>Left</th><th>Days</th><th>Note</th><th></th></tr></thead><tbody id="trips"></tbody></table></div>
+
+<h2>How the days are counted</h2>
+<div class="note small">
+<p>Every day you're in a country counts, including the days you arrive and leave — except the UK, which counts only days you're there at midnight. A stay with no end date runs up to today. These are the headline day tests only: most countries also look at your home, family, work and where your money is, and tax treaties decide who wins if two countries both treat you as resident.</p>
+<p style="margin:0">This is a record-keeping tool, not tax advice. Check anything important with a tax adviser.</p>
+</div>
+<p class="small mute" id="saveState" style="margin-top:16px"></p>
+</main>
+
+<dialog id="tripDlg"><form id="tripForm" method="dialog" style="display:grid;gap:14px">
+  <h2 style="margin:0" id="tripTitle">Add a trip</h2>
+  <label>Country <select id="tCountry" required></select></label>
+  <div class="row"><label style="flex:1">Arrived <input type="date" id="tFrom" required></label><label style="flex:1">Left <input type="date" id="tTo"></label></div>
+  <p class="small mute" style="margin:0">Leave "Left" blank if you're still there.</p>
+  <label>Note <input id="tNote" maxlength="120" placeholder="Work trip, holiday…"></label>
+  <p id="tErr" class="small" style="color:var(--red);margin:0"></p>
+  <div class="row"><button class="pri" type="submit">Save</button><button type="button" data-close>Cancel</button></div>
+</form></dialog>
+
+<dialog id="setDlg"><form id="setForm" method="dialog" style="display:grid;gap:14px">
+  <h2 style="margin:0">Settings</h2>
+  <label>Where are you tax resident now? <select id="sHome"></select></label>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" id="sSchengen" style="min-height:auto;width:22px;height:22px"> Track the Schengen 90/180 visa limit (non-EU passport)</label>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" id="sUsCit" style="min-height:auto;width:22px;height:22px"> I'm a US citizen or green-card holder</label>
+  <label>Warn me this many days before a limit <input type="number" id="sWarn" min="1" max="120"></label>
+  <div class="row"><button class="pri" type="submit">Save</button><button type="button" data-close>Cancel</button></div>
+</form></dialog>
+
+<dialog id="expDlg"><div style="display:grid;gap:12px">
+  <h2 style="margin:0">Export / import</h2>
+  <p class="small mute" style="margin:0">Copy this CSV into a spreadsheet or send it to your accountant. To import, paste rows in the same format (country code, arrived, left, note) and press Import.</p>
+  <textarea id="csv"></textarea>
+  <p id="expMsg" class="small" style="margin:0"></p>
+  <div class="row"><button class="pri" id="copyCsv">Copy</button><button id="impCsv">Import</button><button data-close>Close</button></div>
+</div></dialog>
+
+<script>
+{
+const CODES='AD AE AF AG AI AL AM AO AR AS AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FK FM FO FR GA GB GD GE GG GH GI GL GM GN GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NZ OM PA PE PF PG PH PK PL PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WS XK YE ZA ZM ZW'.split(' ');
+let dn;try{dn=new Intl.DisplayNames(['en'],{type:'region'})}catch(e){}
+const NAME=c=>{if(c==='XK')return'Kosovo';try{return dn?.of(c)||c}catch(e){return c}};
+const SORTED=CODES.slice().sort((a,b)=>NAME(a).localeCompare(NAME(b)));
+const SCHENGEN=new Set('AT BE BG HR CZ DK EE FI FR DE GR HU IS IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH'.split(' '));
+const DEF={ty:[1,1],limit:183,note:'183 days is the usual day test, but most countries also look at your home, family and economic ties.'};
+const RULES={
+ GB:{ty:[4,6],limit:183,midnight:1,note:'Statutory Residence Test: 183+ midnights in the Apr–Apr tax year makes you resident automatically. With fewer days you can still be resident depending on your UK ties — the bands are 16, 46, 91 and 121 days.'},
+ US:{ty:[1,1],limit:183,spt:1,note:'Substantial Presence Test: days this year + ⅓ of last year + ⅙ of the year before reaching 183 (with at least 31 this year) makes you resident.'},
+ AU:{ty:[7,1],limit:183,note:'183 days in the Jul–Jun year is one test; you can also be resident if you "reside" in Australia in the ordinary sense.'},
+ NZ:{ty:[4,1],limit:183,rolling:1,note:'Resident after more than 183 days in any 12-month period, or with an enduring place of abode.'},
+ IN:{ty:[4,1],limit:182,india:1,note:'Resident at 182+ days in the Apr–Mar year, or 60+ days this year with 365+ days over the previous four years (120 days for some higher earners).'},
+ ZA:{ty:[3,1],limit:91,note:'Physical presence test: 91+ days this year, 91+ in each of the previous five years and 915+ over those five years.'},
+ HK:{ty:[4,1],limit:180,note:'180+ days in a year of assessment, or 300+ days over two consecutive years, counts as residence for treaty purposes.'},
+ CA:{limit:183,note:'Staying 183+ days in a calendar year makes you a "deemed resident" if you have no significant ties elsewhere.'},
+ IE:{limit:183,ireland:1,note:'Resident at 183+ days in the year, or 280+ days over this year and last (only if you spend more than 30 days in each).'},
+ PT:{limit:183,rolling:1,note:'Resident with 183+ days in any 12-month period, or a home you appear to intend as your habitual residence.'},
+ ES:{limit:183,note:'183+ days in the calendar year, or your main business or economic interests in Spain. Short trips abroad can still count as Spanish days.'},
+ FR:{limit:183,note:'183 days is a guide; you are also resident if France is your main home, main job or centre of economic interests.'},
+ DE:{limit:183,note:'A home you can use in Germany can make you resident from day one; otherwise more than six months of habitual abode (which can span two years).'},
+ IT:{limit:183,note:'183+ days in the year (part-days count since 2024), or registration, habitual home or main interests in Italy.'},
+ NL:{limit:183,note:'No fixed day test: residence depends on your ties. 183 days is shown as a rough guide.'},
+ CH:{limit:90,note:'Resident after 30 days if you work in Switzerland, or 90 days if you do not.'},
+ SG:{limit:183,note:'Resident at 183+ days in the calendar year, including some periods spanning two years.'},
+ AE:{limit:183,rolling:1,note:'Resident at 183+ days in a 12-month period, or 90+ days with a UAE residence permit plus a home or job there.'},
+ TH:{limit:180,note:'Resident at 180+ days in the calendar year. Residents are taxed on foreign income brought into Thailand.'},
+ JP:{limit:365,rolling:1,note:'Resident if you have a domicile in Japan or stay for one year or more.'},
+ MX:{limit:183,note:'The main test is having a home in Mexico; days and centre of interests decide if you have homes in more than one place.'},
+ CY:{limit:183,note:'183+ days, or the "60-day rule" (60+ days in Cyprus, no other residence and a Cypriot home and job).'},
+ MT:{limit:183,note:'183+ days in the year, or an intention to reside in Malta.'},
+ GR:{limit:183,rolling:1,note:'Resident at 183+ days in any 12-month period.'},
+};
+const R=c=>({...DEF,...(RULES[c]||{})});
+const PAL=['#0a5cff','#e6261f','#00a05a','#ffb400','#7a3cff','#00a3c4','#ff6a00','#c2187a','#5b6b00','#8a5a00'];
+const COL=c=>{let h=0;for(const ch of c)h=h*31+ch.charCodeAt(0)>>>0;return PAL[h%PAL.length]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const $=id=>document.getElementById(id);
+
+// dates as integer day numbers (UTC-based, timezone-proof)
+const D=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const S=n=>new Date(n*864e5).toISOString().slice(0,10);
+const tdy=()=>{const t=new Date();return Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5};
+const fmt=n=>new Date(n*864e5).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const ymd=(y,m,d)=>Date.UTC(y,m-1,d)/864e5;
+const yearOf=n=>new Date(n*864e5).getUTCFullYear();
+function taxYear(c,ref){const[m,d]=R(c).ty;let y=yearOf(ref);if(ref<ymd(y,m,d))y--;return{from:ymd(y,m,d),to:ymd(y+1,m,d)-1,label:m===1&&d===1?String(y):y+'/'+String(y+1).slice(2)}}
+
+// ---------- state ----------
+const LS='taxdays.v1';
+let state={trips:[],settings:{home:'GB',schengen:false,usCit:false,warn:30}};
+let demo=false,db=null,col=null,uid=null;
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){state.trips=j.trips||[];Object.assign(state.settings,j.settings||{})}}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}};
+const uidGen=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function sample(){const t=tdy(),y=yearOf(t);const r=(c,a,b,n)=>({id:'s'+c+a,country:c,from:S(a),to:b==null?'':S(b),note:n});
+ return[r('GB',ymd(y,1,1),ymd(y,2,20),''),r('ES',ymd(y,2,20),ymd(y,4,28),'Spring in Valencia'),r('GB',ymd(y,4,28),ymd(y,6,2),''),r('US',ymd(y,6,2),ymd(y,6,16),'Client visit'),r('PT',ymd(y,6,16),ymd(y,9,30),'Remote work'),r('FR',ymd(y,9,30),ymd(y,10,12),''),r('PT',ymd(y,10,12),null,''),r('ES',t+12,t+40,'Planned')].filter(x=>D(x.from)<=t+40)}
+const trips=()=>demo?sample():state.trips;
+
+// ---------- counting ----------
+function daySets(list){const T=tdy(),m={};for(const t of list){const a=D(t.from);let b=t.to?D(t.to):T;if(R(t.country).midnight&&t.to)b--;if(!m[t.country])m[t.country]=new Set();for(let d=a;d<=b;d++)m[t.country].add(d)}return m}
+const cnt=(set,from,to)=>{let n=0;if(!set)return 0;for(const d of set)if(d>=from&&d<=to)n++;return n};
+
+function analyse(){
+ const list=trips(),sets=daySets(list),T=tdy(),st=state.settings,warn=+st.warn||30;
+ const sel=+$('year').value||yearOf(T);const ref=sel===yearOf(T)?T:ymd(sel,12,31);
+ const al=[],cards=[];
+ const cur=current(list);
+ for(const c of Object.keys(sets)){
+  const r=R(c),ty=taxYear(c,ref),set=sets[c];
+  let from=ty.from,to=ty.to,label='Tax year '+ty.label;
+  if(r.rolling){from=ref-364;to=ref;label='Last 12 months'}
+  const so=cnt(set,from,Math.min(to,T)),all=r.rolling?cnt(set,from,ref+365):cnt(set,from,to);
+  let proj=null;
+  if(cur&&cur.country===c&&so<r.limit&&ref===T){proj=T+(r.limit-so)}
+  const home=c===st.home;
+  cards.push({c,r,label,so,all,proj,home,ty});
+  if(home)continue;
+  const nm=NAME(c);
+  if(so>=r.limit)al.push({lv:'over',t:`You've passed ${r.limit} days in ${nm}`,d:`${so} days (${label.toLowerCase()}). You may now be tax resident there. ${r.note}`});
+  else if(all>=r.limit)al.push({lv:'warn',t:`Your planned trips take you over the limit in ${nm}`,d:`${so} days so far, ${all} including planned trips — the limit is ${r.limit}. ${r.note}`});
+  else if(proj&&proj-T<=warn)al.push({lv:'warn',t:`Leave ${nm} by ${fmt(proj-1)} to stay under ${r.limit} days`,d:`You're on day ${so}. If you stay, you hit ${r.limit} days on ${fmt(proj)}. ${r.note}`});
+  else if(r.limit-so<=warn)al.push({lv:'warn',t:`${r.limit-so} days left in ${nm}`,d:`${so} of ${r.limit} days used (${label.toLowerCase()}). ${r.note}`});
+  if(c==='GB'&&so<183){const b=[16,46,91,121].filter(x=>so>=x).pop();if(b)al.push({lv:'info',t:`UK: you're past the ${b}-day band`,d:`With ${so} UK days, you can become UK resident with fewer ties. At 46–90 days, 3 ties are enough if you were resident before (4 if not); at 91–120, 2 ties (3); at 121–182, 1 tie (2). Ties: family, accommodation, work, 90-day and country ties.`})}
+  if(r.spt&&!st.usCit){const y=yearOf(ref),a=cnt(set,ymd(y,1,1),ymd(y,12,31)),b=cnt(set,ymd(y-1,1,1),ymd(y-1,12,31)),cc=cnt(set,ymd(y-2,1,1),ymd(y-2,12,31));const sp=a+b/3+cc/6;
+   if(a>=31&&sp>=183)al.push({lv:'over',t:'US Substantial Presence Test met',d:`${a} + ⅓×${b} + ⅙×${cc} = ${sp.toFixed(1)} days. You're likely a US tax resident for ${y} unless you can claim a closer connection to another country (Form 8840).`});
+   else if(a>=31&&sp>=183-warn)al.push({lv:'warn',t:`US Substantial Presence: ${sp.toFixed(1)} of 183`,d:`Weighted count is ${a} + ⅓×${b} + ⅙×${cc}. ${Math.ceil(183-sp)} more US days this year would meet the test.`})}
+  if(r.ireland){const y=yearOf(ref),a=cnt(set,ymd(y,1,1),ymd(y,12,31)),b=cnt(set,ymd(y-1,1,1),ymd(y-1,12,31));if(a>30&&b>30&&a+b>=280-warn&&a<183)al.push({lv:a+b>=280?'over':'warn',t:`Ireland two-year test: ${a+b} of 280 days`,d:`${b} days last year + ${a} this year. 280+ makes you resident for ${y}.`})}
+  if(r.india){const y=taxYear(c,ref).from;const prev=cnt(set,y-4*365-1,y-1);if(so>=60&&prev>=365-warn)al.push({lv:prev>=365?'over':'warn',t:`India 60-day test: ${so} days this year`,d:`You have ${prev} India days over the previous four years. 60+ this year with 365+ before makes you resident.`})}
+ }
+ if(cards.length===0)al.push({lv:'info',t:'Check in to start counting',d:'Pick the country you are in today and press Check in, or add past trips. Your days are saved for next time.'});
+ // home-country notes
+ const hs=sets[st.home]||new Set(),hr=R(st.home),hty=taxYear(st.home,ref),hd=cnt(hs,hty.from,Math.min(hty.to,T));
+ if(st.home==='GB'){const away=Math.min(hty.to,T)-hty.from+1-hd;al.push({lv:'info',t:`UK: ${hd} days in the UK this tax year (${hty.label})`,d:`If you're trying to become non-resident: under 16 UK days is automatically non-resident if you were resident in any of the last 3 years (under 46 if not). Working full-time abroad allows up to 90 UK days. You've been away ${away} days this tax year.`})}
+ else if(cards.length)al.push({lv:'info',t:`${hd} days in ${NAME(st.home)} this tax year`,d:`Leaving your home country rarely ends tax residence on days alone — most countries also check where your home and family are. ${hr.note}`});
+ // Schengen
+ if(st.schengen){const sch=new Set();for(const c in sets)if(SCHENGEN.has(c))for(const d of sets[c])sch.add(d);
+  const win=e=>{let n=0;for(let d=e-179;d<=e;d++)if(sch.has(d))n++;return n};
+  const used=win(T);let msg=`${used} of 90 days used in the last 180.`,lv=used>90?'over':used>=90-Math.min(warn,20)?'warn':'ok';
+  let bad=null;for(let e=T+1;e<=T+365;e++)if(win(e)>90){bad=e;break}
+  if(bad){lv=lv==='ok'?'warn':lv;msg+=` Your planned trips go over 90 days on ${fmt(bad)}.`}
+  if(cur&&SCHENGEN.has(cur.country)){const s2=new Set(sch);let e=T;while(e<T+400){e++;s2.add(e);let n=0;for(let d=e-179;d<=e;d++)if(s2.has(d))n++;if(n>90)break}msg+=` If you stay, your last legal day is ${fmt(e-1)}.`}
+  else if(used>0){let e=T;while(win(e)>=90&&e<T+180)e++;if(used>=90)msg+=` A new day frees up on ${fmt(e)}.`}
+  if(used||bad)al.push({lv,t:'Schengen 90/180 visa limit',d:msg+' This is an immigration limit, not a tax rule — overstaying can lead to fines or bans.'})}
+ const order={over:0,warn:1,info:2,ok:3};al.sort((a,b)=>order[a.lv]-order[b.lv]);
+ return{al,cards,sets,cur,list}
+}
+function current(list){const T=tdy();return list.filter(t=>D(t.from)<=T&&(!t.to||D(t.to)>=T)).sort((a,b)=>D(b.from)-D(a.from))[0]}
+
+// ---------- render ----------
+function render(){
+ const T=tdy(),a=analyse(),st=state.settings;
+ $('todayLbl').textContent=fmt(T);
+ if(a.cur){const r=R(a.cur.country),ty=taxYear(a.cur.country,T),from=r.rolling?T-364:ty.from;const n=cnt(a.sets[a.cur.country],from,T);
+  $('whereNow').textContent=NAME(a.cur.country);$('whereSub').textContent=`Since ${fmt(D(a.cur.from))} · day ${n} of ${r.limit} ${r.rolling?'in the last 12 months':'this tax year'}`;$('ciCountry').value=a.cur.country}
+ else{$('whereNow').textContent='Not checked in';$('whereSub').textContent='Choose a country and check in to start today.'}
+ $('demo').textContent=demo?'Showing sample trips — check in or add a trip to start your own log.':'';
+ metro(a);
+ $('alerts').innerHTML=a.al.map(x=>`<div class="al ${x.lv}"><i></i><div><strong>${esc(x.t)}</strong><span class="small">${esc(x.d)}</span></div></div>`).join('');
+ $('countries').innerHTML=a.cards.sort((x,y)=>y.so-x.so).map(k=>{const p=Math.min(100,k.so/k.r.limit*100),pp=Math.min(100,k.all/k.r.limit*100),col=k.so>=k.r.limit?'var(--red)':k.r.limit-k.so<=(+st.warn||30)?'var(--amber)':COL(k.c);
+  return`<div class="cty"><h3><span class="dot" style="background:${COL(k.c)}"></span>${esc(NAME(k.c))}${k.home?' <span class="tag">home</span>':''}</h3>
+  <div class="small mute">${esc(k.label)}${k.r.rolling?'':' · '+fmt(k.ty.from)+' – '+fmt(k.ty.to)}</div>
+  <div class="num">${k.so}<span class="small mute" style="font-weight:600"> / ${k.r.limit} days</span></div>
+  <div class="bar"><div class="p" style="width:${pp}%;background:${col}"></div><div style="width:${p}%;background:${col}"></div></div>
+  <div class="small">${k.all>k.so?`${k.all} with planned trips · `:''}${k.so>=k.r.limit?'Limit passed':`${k.r.limit-k.so} days left`}${k.proj?` · reached ${fmt(k.proj)} if you stay`:''}</div></div>`}).join('')||'<p class="mute">No days logged yet.</p>';
+ const L=a.list.slice().sort((x,y)=>D(y.from)-D(x.from));
+ $('trips').innerHTML=L.map(t=>{const set=daySets([t])[t.country];return`<tr><td><span class="dot" style="display:inline-block;background:${COL(t.country)};margin-right:6px"></span>${esc(NAME(t.country))}</td><td>${fmt(D(t.from))}</td><td>${t.to?fmt(D(t.to)):'<span class="tag">still there</span>'}</td><td>${set?set.size:0}</td><td>${esc(t.note)}</td><td>${demo?'':`<button class="del" data-edit="${esc(t.id)}" style="color:var(--blue)">Edit</button><button class="del" data-del="${esc(t.id)}">Delete</button>`}</td></tr>`}).join('')||'<tr><td colspan="6" class="mute">No trips yet.</td></tr>';
+}
+function metro(a){
+ const sel=+$('year').value||yearOf(tdy()),T=tdy(),y0=ymd(sel,1,1),y1=ymd(sel+1,1,1),len=y1-y0,pc=d=>(d-y0)/len*100;
+ const segs=[],stns=[];
+ const L=a.list.slice().sort((x,y)=>D(x.from)-D(y.from));
+ for(const t of L){let s=D(t.from),e=(t.to?D(t.to):T)+1;if(e<=y0||s>=y1)continue;s=Math.max(s,y0);e=Math.min(e,y1);
+  const past=Math.min(e,T+1);if(past>s)segs.push(`<div class="seg" style="left:${pc(s)}%;width:${pc(past)-pc(s)}%;background:${COL(t.country)}"></div>`);
+  if(e>past)segs.push(`<div class="seg plan" style="left:${pc(Math.max(s,past))}%;width:${pc(e)-pc(Math.max(s,past))}%;background:${COL(t.country)}"></div>`);
+  stns.push({x:pc(s),c:t.country})}
+ const shown=[];let lastX=-99,low=false;
+ for(const s of stns){if(s.x-lastX<6){low=!low}else low=false;if(shown.length&&shown[shown.length-1].c===s.c&&s.x-lastX<1)continue;shown.push({...s,low});lastX=s.x}
+ const now=T>=y0&&T<y1?`<div class="now" style="left:${pc(T)}%"><span>Today</span></div>`:'';
+ const mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ $('metro').innerHTML=`<div class="track">${segs.join('')}${shown.map(s=>`<div class="stn${s.low?' low':''}" style="left:${s.x}%;border-color:${COL(s.c)}"><b>${esc(s.c)}</b></div>`).join('')}${now}</div><div class="months">${mo.map(m=>`<span>${m}</span>`).join('')}</div>`;
+ $('head').textContent=sel===yearOf(T)?"Where you've been this year":`Where you were in ${sel}`;
+}
+
+// ---------- persistence ----------
+let writing=Promise.resolve();
+function persist(t,del){saveLocal();if(col){writing=writing.then(()=>del?col.doc(t.id).delete():col.doc(t.id).set({kind:'trip',country:t.country,from:t.from,to:t.to||'',note:t.note||''})).then(()=>{$('saveState').textContent='Saved to your Claude account.'},e=>{$('saveState').textContent='Could not sync — saved on this device only.'})}}
+function persistSettings(){saveLocal();if(col)writing=writing.then(()=>col.doc('settings').set({kind:'settings',...state.settings})).catch(()=>{})}
+function upsert(t){demo=false;const i=state.trips.findIndex(x=>x.id===t.id);if(i<0)state.trips.push(t);else state.trips[i]=t;persist(t);render()}
+function remove(id){const t=state.trips.find(x=>x.id===id);if(!t)return;state.trips=state.trips.filter(x=>x.id!==id);persist(t,true);if(!state.trips.length)demo=true;render()}
+
+// ---------- UI ----------
+const opts=sel=>SORTED.map(c=>`<option value="${c}"${c===sel?' selected':''}>${esc(NAME(c))}</option>`).join('');
+$('ciCountry').innerHTML=opts(state.settings.home);$('tCountry').innerHTML=opts(state.settings.home);$('sHome').innerHTML=opts(state.settings.home);
+{const y=yearOf(tdy());$('year').innerHTML=[y+1,y,y-1,y-2].map(v=>`<option${v===y?' selected':''}>${v}</option>`).join('')}
+$('year').addEventListener('change',render);
+$('ciForm').addEventListener('submit',e=>{e.preventDefault();const c=$('ciCountry').value,T=tdy(),Ts=S(T);
+ const cur=current(state.trips);
+ if(cur&&cur.country===c){$('saveState').textContent=`Already checked in to ${NAME(c)}.`;return}
+ if(cur){const t={...cur,to:Ts};upsert(t)}
+ const prev=state.trips.find(t=>t.country===c&&t.to&&D(t.to)===T-1&&!R(c).midnight);
+ if(prev&&!cur)upsert({...prev,to:''});else upsert({id:uidGen(),country:c,from:Ts,to:'',note:''});
+});
+let editing=null;
+function openTrip(t){editing=t?.id||null;$('tripTitle').textContent=t?'Edit trip':'Add a trip';$('tCountry').value=t?.country||$('ciCountry').value;$('tFrom').value=t?.from||S(tdy());$('tTo').value=t?.to||'';$('tNote').value=t?.note||'';$('tErr').textContent='';$('tripDlg').showModal()}
+$('addTrip').onclick=()=>openTrip();
+$('tripForm').addEventListener('submit',e=>{e.preventDefault();const f=$('tFrom').value,t=$('tTo').value;if(!f){$('tErr').textContent='Add the date you arrived.';return}if(t&&D(t)<D(f)){$('tErr').textContent='"Left" must be on or after "Arrived".';return}
+ upsert({id:editing||uidGen(),country:$('tCountry').value,from:f,to:t,note:$('tNote').value.trim()});$('tripDlg').close()});
+$('trips').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),ed=e.target.closest('[data-edit]');if(d)remove(d.dataset.del);if(ed)openTrip(state.trips.find(x=>x.id===ed.dataset.edit))});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+$('openSettings').onclick=()=>{const s=state.settings;$('sHome').value=s.home;$('sSchengen').checked=!!s.schengen;$('sUsCit').checked=!!s.usCit;$('sWarn').value=s.warn;$('setDlg').showModal()};
+$('setForm').addEventListener('submit',e=>{e.preventDefault();Object.assign(state.settings,{home:$('sHome').value,schengen:$('sSchengen').checked,usCit:$('sUsCit').checked,warn:Math.max(1,Math.min(120,+$('sWarn').value||30))});persistSettings();$('setDlg').close();render()});
+$('openExport').onclick=()=>{$('csv').value='country,arrived,left,note\n'+state.trips.slice().sort((a,b)=>D(a.from)-D(b.from)).map(t=>[t.country,t.from,t.to||'','"'+(t.note||'').replace(/"/g,'""')+'"'].join(',')).join('\n');$('expMsg').textContent='';$('expDlg').showModal()};
+$('copyCsv').onclick=async()=>{try{await navigator.clipboard.writeText($('csv').value);$('expMsg').textContent='Copied.'}catch(e){$('csv').select();$('expMsg').textContent='Select all and copy manually.'}};
+$('impCsv').onclick=()=>{let n=0,bad=0;for(const line of $('csv').value.split('\n')){const m=line.trim().match(/^([A-Za-z]{2})\s*,\s*(\d{4}-\d{2}-\d{2})\s*,\s*(\d{4}-\d{2}-\d{2})?\s*(?:,\s*"?(.*?)"?)?$/);if(!m){if(line.trim()&&!/^country/i.test(line))bad++;continue}
+ const c=m[1].toUpperCase();if(!CODES.includes(c)){bad++;continue}
+ if(state.trips.some(t=>t.country===c&&t.from===m[2]))continue;upsert({id:uidGen(),country:c,from:m[2],to:m[3]||'',note:(m[4]||'').replace(/""/g,'"')});n++}
+ $('expMsg').textContent=`Imported ${n} trip${n===1?'':'s'}${bad?`, skipped ${bad} line${bad===1?'':'s'} I couldn't read`:''}.`};
+
+demo=!state.trips.length;
+render();
+setInterval(()=>{if(S(tdy())!==$('todayLbl').dataset.d){$('todayLbl').dataset.d=S(tdy());render()}},60000);
+$('todayLbl').dataset.d=S(tdy());
+
+// ---------- sync with Claude account ----------
+(async()=>{
+ if(!window.claude?.use){$('saveState').textContent='Saved on this device.';return}
+ try{
+  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!d||!u){$('saveState').textContent='Saved on this device only.';return}
+  uid=await u.id();if(!uid)return;db=d;const c=db.collection('data/users/'+uid);
+  let first=true;
+  const timer=setTimeout(()=>{if(first)$('saveState').textContent='Still connecting to your account — saved on this device for now.'},10000);
+  c.onSnapshot(snap=>{
+   const rows=snap.docs.map(s=>({id:s.id,...s.data()}));
+   const tr=rows.filter(r=>r.kind==='trip').map(r=>({id:r.id,country:r.country,from:r.from,to:r.to||'',note:r.note||''}));
+   const set=rows.find(r=>r.kind==='settings');
+   if(first&&!snap.metadata?.fromCache){first=false;clearTimeout(timer);col=c;
+    if(!tr.length&&state.trips.length){for(const t of state.trips)persist(t);persistSettings();$('saveState').textContent='Copied your trips to your Claude account.';return}
+    $('saveState').textContent='Synced with your Claude account — your log follows you to any device.'}
+   if(first)return;
+   if(tr.length||set){state.trips=tr;if(set){const{kind,...s}=set;Object.assign(state.settings,s)}demo=!state.trips.length;saveLocal();render()}
+  },e=>{clearTimeout(timer);$('saveState').textContent='Could not reach your account — saved on this device.'});
+ }catch(e){$('saveState').textContent='Saved on this device.'}
+})();
+}
+</script>
+</body>
+</html>
